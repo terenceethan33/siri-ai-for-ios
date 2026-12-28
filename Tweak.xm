@@ -24,6 +24,12 @@ extern char **environ;
 @property (nonatomic, copy) NSString *text;
 @end
 
+@interface AFConnection : NSObject
+@end
+
+@interface AFUISiriSession : NSObject
+@end
+
 @interface SASSpeechRecognized : NSObject
 @property (nonatomic, strong) id recognition;
 - (NSString *)af_bestTextInterpretation;
@@ -63,6 +69,17 @@ extern char **environ;
 @interface SiriUIContentPlatterView : UIView
 @end
 
+@interface SiriAIOverlayWindow : UIWindow
+@end
+
+@implementation SiriAIOverlayWindow
+- (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
+    UIView *hit = [super hitTest:point withEvent:event];
+    if (hit == self || hit == self.rootViewController.view) return nil;
+    return hit;
+}
+@end
+
 static BOOL gEnabled = YES;
 static BOOL gAlwaysUseGemini = YES;
 static BOOL gUseClassicSiri = NO;
@@ -87,6 +104,7 @@ static NSString *gLastHandledQuery = nil;
 static NSDate *gLastHandledDate = nil;
 static NSUInteger gActiveQueryId = 0;
 static __weak UIViewController *gActiveSiriVC = nil;
+static SiriAIOverlayWindow *gOverlayWindow = nil;
 static NSString *gPendingQuery = nil;
 static NSString *gPendingReply = nil;
 static id gOfflineActionHelper = nil;
@@ -271,39 +289,46 @@ static NSString *siriAIRunAndCapture(const char *path, const char *const argv[],
     return raw ? [raw stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]] : @"";
 }
 
-static UIView *findFullScreenSiriWindow(void) {
-    if (gActiveSiriVC && gActiveSiriVC.view.window) {
-        UIWindow *w = gActiveSiriVC.view.window;
-        if (w.bounds.size.width >= 300.0 && w.bounds.size.height >= 400.0) return w;
+static UIWindowScene *activeSiriWindowScene(void) {
+    if (gActiveSiriVC && gActiveSiriVC.view.window.windowScene) {
+        return gActiveSiriVC.view.window.windowScene;
     }
-    UIWindow *best = nil;
+    UIWindowScene *fallback = nil;
     for (UIScene *scene in [UIApplication sharedApplication].connectedScenes) {
         if ([scene isKindOfClass:[UIWindowScene class]]) {
-            for (UIWindow *w in ((UIWindowScene *)scene).windows) {
-                NSString *cls = NSStringFromClass([w class]);
-                if ([cls containsString:@"StatusBar"] || [cls containsString:@"Keyboard"]) continue;
-                if (!w.hidden && w.alpha > 0.0 && w.bounds.size.width >= 300.0 && w.bounds.size.height >= 400.0) {
-                    if (!best || w.windowLevel >= best.windowLevel) best = w;
-                }
-            }
+            UIWindowScene *ws = (UIWindowScene *)scene;
+            if (ws.activationState == UISceneActivationStateForegroundActive) return ws;
+            if (!fallback) fallback = ws;
         }
     }
-    return best;
+    return fallback;
+}
+
+static UIView *hostViewForSiriBox(void) {
+    UIWindowScene *ws = activeSiriWindowScene();
+    if (!gOverlayWindow) {
+        gOverlayWindow = ws ? [[SiriAIOverlayWindow alloc] initWithWindowScene:ws]
+                            : [[SiriAIOverlayWindow alloc] initWithFrame:[UIScreen mainScreen].bounds];
+        gOverlayWindow.windowLevel = UIWindowLevelAlert + 50;
+        gOverlayWindow.backgroundColor = [UIColor clearColor];
+        UIViewController *vc = [[UIViewController alloc] init];
+        vc.view.backgroundColor = [UIColor clearColor];
+        gOverlayWindow.rootViewController = vc;
+    } else if (ws && gOverlayWindow.windowScene != ws) {
+        gOverlayWindow.windowScene = ws;
+    }
+    gOverlayWindow.frame = [UIScreen mainScreen].bounds;
+    gOverlayWindow.hidden = NO;
+    return gOverlayWindow.rootViewController.view;
 }
 
 static void removeSiriAIBottomBox(void) {
     dispatch_async(dispatch_get_main_queue(), ^{
         gPendingQuery = nil;
         gPendingReply = nil;
-        if (gActiveSiriVC && gActiveSiriVC.view.window) {
-            [[gActiveSiriVC.view.window viewWithTag:kSiriAIBoxTag] removeFromSuperview];
-        }
-        for (UIScene *scene in [UIApplication sharedApplication].connectedScenes) {
-            if ([scene isKindOfClass:[UIWindowScene class]]) {
-                for (UIWindow *w in ((UIWindowScene *)scene).windows) {
-                    [[w viewWithTag:kSiriAIBoxTag] removeFromSuperview];
-                }
-            }
+        if (gOverlayWindow) {
+            [[gOverlayWindow.rootViewController.view viewWithTag:kSiriAIBoxTag] removeFromSuperview];
+            gOverlayWindow.hidden = YES;
         }
     });
 }
@@ -383,7 +408,7 @@ static void showSiriAIBottomBox(NSString *queryText, NSString *replyText);
 }
 
 - (void)offlineTypeTapped {
-    UIViewController *presenter = gActiveSiriVC;
+    UIViewController *presenter = gOverlayWindow.rootViewController ?: gActiveSiriVC;
     if (!presenter) return;
     UIAlertController *ac = [UIAlertController alertControllerWithTitle:@"Ask SiriAI" message:nil preferredStyle:UIAlertControllerStyleAlert];
     [ac addTextFieldWithConfigurationHandler:^(UITextField *tf) {
@@ -406,7 +431,7 @@ static void showSiriAIBottomBox(NSString *queryText, NSString *replyText) {
         loadPreferences();
         gPendingQuery = [queryText copy];
         gPendingReply = [replyText copy];
-        UIView *hostView = findFullScreenSiriWindow();
+        UIView *hostView = hostViewForSiriBox();
         if (!hostView) return;
         [[hostView viewWithTag:kSiriAIBoxTag] removeFromSuperview];
         if (!gOfflineActionHelper) gOfflineActionHelper = [[SiriAIOfflineActionHelper alloc] init];
@@ -493,7 +518,7 @@ static void showSiriAIBottomBox(NSString *queryText, NSString *replyText) {
         [hostView addSubview:box];
         [hostView bringSubviewToFront:box];
 
-        CGFloat targetWidth = MIN(hostView.bounds.size.width - 32.0, 500.0);
+        CGFloat targetWidth = MIN([UIScreen mainScreen].bounds.size.width - 32.0, 500.0);
         [NSLayoutConstraint activateConstraints:@[
             [box.centerXAnchor constraintEqualToAnchor:hostView.centerXAnchor],
             [box.widthAnchor constraintEqualToConstant:targetWidth],
@@ -724,6 +749,14 @@ static NSString *extractTextFromSpeechPhrases(NSArray *phrases) {
 }
 %end
 
+%hook AFConnection
+- (void)_tellDelegateDidRecognizeSpeechPhrases:(id)phrases correctionIdentifier:(id)identifier {
+    %orig;
+    NSString *t = extractTextFromSpeechPhrases(phrases);
+    if (t) dispatchAIQuery(t);
+}
+%end
+
 %hook AFUISiriSession
 - (void)speechRecognized:(id)speech {
     %orig;
@@ -732,20 +765,36 @@ static NSString *extractTextFromSpeechPhrases(NSArray *phrases) {
         if (t) dispatchAIQuery(t);
     }
 }
+- (void)assistantConnection:(id)connection didRecognizeSpeechPhrases:(NSArray *)phrases correctionIdentifier:(id)identifier {
+    %orig;
+    NSString *t = extractTextFromSpeechPhrases(phrases);
+    if (t) dispatchAIQuery(t);
+}
+- (void)assistantConnection:(id)connection receivedCommand:(id)command {
+    %orig;
+    if ([command isKindOfClass:NSClassFromString(@"SASSpeechRecognized")]) {
+        if ([command respondsToSelector:@selector(af_bestTextInterpretation)]) {
+            NSString *t = [command af_bestTextInterpretation];
+            if ([t isKindOfClass:[NSString class]] && t.length > 0) dispatchAIQuery(t);
+        }
+    }
+}
 - (void)siriSession:(id)session didRecognizeSpeechPhrases:(NSArray *)phrases correctionIdentifier:(id)identifier {
     %orig; NSString *t = extractTextFromSpeechPhrases(phrases); if (t) dispatchAIQuery(t);
 }
 %end
 
 %hook SASSpeechRecognized
+- (NSString *)af_bestTextInterpretation {
+    NSString *t = %orig;
+    if ([t isKindOfClass:[NSString class]] && t.length > 0) dispatchAIQuery(t);
+    return t;
+}
 - (void)setRecognition:(id)recognition {
     %orig;
     if ([self respondsToSelector:@selector(af_bestTextInterpretation)]) {
         NSString *t = [self af_bestTextInterpretation];
         if ([t isKindOfClass:[NSString class]] && t.length > 0) dispatchAIQuery(t);
-    } else if ([recognition respondsToSelector:@selector(phrases)]) {
-        NSString *t = extractTextFromSpeechPhrases([recognition valueForKey:@"phrases"]);
-        if (t) dispatchAIQuery(t);
     }
 }
 %end
@@ -756,11 +805,18 @@ static NSString *extractTextFromSpeechPhrases(NSArray *phrases) {
 
 %hook SAUIUserUtteranceView
 - (void)setText:(NSString *)text { %orig; dispatchAIQuery(text); }
+- (NSString *)text {
+    NSString *t = %orig;
+    if ([t isKindOfClass:[NSString class]] && t.length > 0) dispatchAIQuery(t);
+    return t;
+}
 %end
 
 %hook SAUIAssistantUtteranceView
 - (void)setText:(NSString *)text { if (gEnabled && gAlwaysUseGemini && !gUseClassicSiri) { %orig(@""); return; } %orig; }
 - (void)setSpeakableText:(NSString *)speakableText { if (gEnabled && gAlwaysUseGemini && !gUseClassicSiri) { %orig(@""); return; } %orig; }
+- (NSString *)text { if (gEnabled && gAlwaysUseGemini && !gUseClassicSiri) return @""; return %orig; }
+- (NSString *)speakableText { if (gEnabled && gAlwaysUseGemini && !gUseClassicSiri) return @""; return %orig; }
 %end
 
 %hook SAUIAddViews
@@ -781,6 +837,22 @@ static NSString *extractTextFromSpeechPhrases(NSArray *phrases) {
         return;
     }
     %orig;
+}
+- (NSArray *)views {
+    NSArray *origViews = %orig;
+    if (gEnabled && gAlwaysUseGemini && !gUseClassicSiri && [origViews isKindOfClass:[NSArray class]]) {
+        NSMutableArray *filtered = [NSMutableArray array];
+        for (id item in origViews) {
+            if ([item isKindOfClass:NSClassFromString(@"SAUIUserUtteranceView")] && [item respondsToSelector:@selector(text)]) {
+                NSString *ut = [item valueForKey:@"text"];
+                if ([ut isKindOfClass:[NSString class]] && ut.length > 0) dispatchAIQuery(ut);
+            } else if ([item isKindOfClass:NSClassFromString(@"SAUIAssistantUtteranceView")]) {
+                [filtered addObject:item];
+            }
+        }
+        return filtered;
+    }
+    return origViews;
 }
 %end
 
