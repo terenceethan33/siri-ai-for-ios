@@ -330,7 +330,7 @@ static NSString *siriAIFormatBytes(unsigned long long bytes) {
         [request setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
         NSDictionary *body = @{
             @"model": [prefs stringForKey:@"localModel"] ?: @"local-model",
-            @"max_tokens": @80,
+            @"max_tokens": @64,
             @"messages": @[ @{ @"role": @"user", @"content": prompt } ]
         };
         request.HTTPBody = [NSJSONSerialization dataWithJSONObject:body options:0 error:nil];
@@ -453,9 +453,9 @@ static NSString *siriAIFormatBytes(unsigned long long bytes) {
     vc.pageTitle = @"Tips & Features";
     vc.bodyText =
         @"FEATURES & HOW TO ENABLE\n\n"
-        @"• Gemini (Default)\n  Pick Gemini under AI Provider, paste your API key, pick any Gemini 3.x or 4.x model, and tap Apply & Respring. Times out after 60s.\n\n"
+        @"• Gemini (Default)\n  Pick Gemini under AI Provider, paste your API key, pick Gemini 3.5 Flash Lite or Gemini 3.8 Flash, and tap Apply & Respring. Times out after 60s.\n\n"
         @"• ChatGPT (Paid) (beta)\n  Pick ChatGPT (beta), paste your paid OpenAI API key (sk-...), pick a model, and tap Apply & Respring.\n\n"
-        @"• Offline Siri (Local AI + whisper.cpp)\n  Pick a .gguf model, tap Download Selected Local Model, tap Download Offline Voice for Siri (32 MB), turn ON Use Local AI (beta), and tap Start Local Server.\n  When you open Siri offline, tap Offline Mic or Type right inside the Siri card!\n\n"
+        @"• Offline Siri (Local AI + whisper.cpp)\n  Pick a .gguf model (SmolLM2 360M is fastest on A10), tap Download Selected Local Model, tap Download Offline Voice for Siri (32 MB), turn ON Use Local AI (beta), and tap Start Local Server.\n  When you open Siri offline, tap Offline Mic or Type right inside the Siri card!\n\n"
         @"• Use Classic Siri\n  Toggle ON anytime to get normal Apple Siri back.\n\n"
         @"• Allow Cellular Data\n  Leave ON so Gemini and ChatGPT work on mobile data and Wi-Fi.\n\n"
         @"• Files Installed\n  Check bundled engines and swipe left on downloaded models to delete them.";
@@ -529,7 +529,7 @@ static NSString *siriAIFormatBytes(unsigned long long bytes) {
         "-m", (char *)[modelPath fileSystemRepresentation],
         "--host", "127.0.0.1",
         "--port", "8080",
-        "-c", "512",
+        "-c", "256",
         "-t", "2",
         NULL
     };
@@ -541,7 +541,7 @@ static NSString *siriAIFormatBytes(unsigned long long bytes) {
     }
 
     NSString *modelName = [modelPath lastPathComponent];
-    [self showAlertTitle:@"Starting Local Server" message:[NSString stringWithFormat:@"Loading %@ on 127.0.0.1:8080.\nWait 5–10 seconds on A10, then test with Siri or Open SiriAI.", modelName]];
+    [self showAlertTitle:@"Starting Local Server" message:[NSString stringWithFormat:@"Loading %@ on 127.0.0.1:8080.\nWait 5–10 seconds on A10, then test with Open SiriAI first or Siri.", modelName]];
 }
 
 - (void)stopLocalServer {
