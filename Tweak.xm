@@ -100,6 +100,7 @@ static NSString *gSystemPrompt = @"You are SiriAI. Answer concisely in 1 to 3 cl
 static AVSpeechSynthesizer *gSynthesizer = nil;
 static AVAudioRecorder *gSiriRecorder = nil;
 static BOOL gSiriRecording = NO;
+static BOOL gWaitingForAI = NO;
 static NSString *gLastHandledQuery = nil;
 static NSDate *gLastHandledDate = nil;
 static NSUInteger gActiveQueryId = 0;
@@ -584,7 +585,7 @@ static void queryOpenAICompatible(NSURL *url, NSString *apiKey, NSString *model,
     [req setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
     if (apiKey.length > 0) [req setValue:[NSString stringWithFormat:@"Bearer %@", apiKey] forHTTPHeaderField:@"Authorization"];
     NSDictionary *body = isLocal
-        ? @{ @"model": model ?: @"local-model", @"max_tokens": @80, @"messages": @[ @{ @"role": @"user", @"content": prompt ?: @"" } ] }
+        ? @{ @"model": model ?: @"local-model", @"max_tokens": @64, @"messages": @[ @{ @"role": @"user", @"content": prompt ?: @"" } ] }
         : @{ @"model": model ?: @"gpt-4.1-mini", @"messages": @[ @{ @"role": @"system", @"content": gSystemPrompt }, @{ @"role": @"user", @"content": prompt ?: @"" } ] };
     req.HTTPBody = [NSJSONSerialization dataWithJSONObject:body options:0 error:nil];
     [[[NSURLSession sharedSession] dataTaskWithRequest:req completionHandler:^(NSData *data, NSURLResponse *resp, NSError *err) {
@@ -641,9 +642,21 @@ static BOOL shouldHandleQuery(NSString *query) {
 static void dispatchAIQuery(NSString *query) {
     if (!shouldHandleQuery(query)) return;
     gActiveQueryId++;
+    gWaitingForAI = YES;
     NSUInteger qid = gActiveQueryId;
+    __block UIBackgroundTaskIdentifier bgTask = [[UIApplication sharedApplication] beginBackgroundTaskWithExpirationHandler:^{
+        if (bgTask != UIBackgroundTaskInvalid) {
+            [[UIApplication sharedApplication] endBackgroundTask:bgTask];
+            bgTask = UIBackgroundTaskInvalid;
+        }
+    }];
     showSiriAIBottomBox(query, @"Thinking...");
     queryAIWithPrompt(query, ^(NSString *reply, NSError *error) {
+        gWaitingForAI = NO;
+        if (bgTask != UIBackgroundTaskInvalid) {
+            [[UIApplication sharedApplication] endBackgroundTask:bgTask];
+            bgTask = UIBackgroundTaskInvalid;
+        }
         if (qid != gActiveQueryId || !reply) return;
         speakTextIfEnabled(reply);
         showSiriAIBottomBox(query, reply);
@@ -714,11 +727,20 @@ static NSString *extractTextFromSpeechPhrases(NSArray *phrases) {
 }
 - (void)viewWillDisappear:(BOOL)animated {
     %orig;
+    gWaitingForAI = NO;
     gActiveQueryId++;
     if (gSiriRecording) { gSiriRecording = NO; [gSiriRecorder stop]; gSiriRecorder = nil; }
     removeSiriAIBottomBox();
     if (gSynthesizer && gSynthesizer.isSpeaking) [gSynthesizer stopSpeakingAtBoundary:AVSpeechBoundaryImmediate];
     releaseAudioSession();
+}
+- (void)dismissViewControllerAnimated:(BOOL)flag completion:(id)completion {
+    if (gWaitingForAI && gEnabled && gAlwaysUseGemini && !gUseClassicSiri) return;
+    %orig;
+}
+- (void)siriDidDeactivate {
+    if (gWaitingForAI && gEnabled && gAlwaysUseGemini && !gUseClassicSiri) return;
+    %orig;
 }
 - (void)siriSession:(id)session didRecognizeSpeechPhrases:(NSArray *)phrases correctionIdentifier:(id)identifier {
     %orig; NSString *t = extractTextFromSpeechPhrases(phrases); if (t) dispatchAIQuery(t);
@@ -738,11 +760,20 @@ static NSString *extractTextFromSpeechPhrases(NSArray *phrases) {
 }
 - (void)viewWillDisappear:(BOOL)animated {
     %orig;
+    gWaitingForAI = NO;
     gActiveQueryId++;
     if (gSiriRecording) { gSiriRecording = NO; [gSiriRecorder stop]; gSiriRecorder = nil; }
     removeSiriAIBottomBox();
     if (gSynthesizer && gSynthesizer.isSpeaking) [gSynthesizer stopSpeakingAtBoundary:AVSpeechBoundaryImmediate];
     releaseAudioSession();
+}
+- (void)dismissViewControllerAnimated:(BOOL)flag completion:(id)completion {
+    if (gWaitingForAI && gEnabled && gAlwaysUseGemini && !gUseClassicSiri) return;
+    %orig;
+}
+- (void)siriDidDeactivate {
+    if (gWaitingForAI && gEnabled && gAlwaysUseGemini && !gUseClassicSiri) return;
+    %orig;
 }
 - (void)siriSession:(id)session didRecognizeSpeechPhrases:(NSArray *)phrases correctionIdentifier:(id)identifier {
     %orig; NSString *t = extractTextFromSpeechPhrases(phrases); if (t) dispatchAIQuery(t);
@@ -758,6 +789,23 @@ static NSString *extractTextFromSpeechPhrases(NSArray *phrases) {
 %end
 
 %hook AFUISiriSession
+- (void)end {
+    if (gWaitingForAI && gEnabled && gAlwaysUseGemini && !gUseClassicSiri) return;
+    %orig;
+}
+- (void)endWithError:(id)error {
+    if (gWaitingForAI && gEnabled && gAlwaysUseGemini && !gUseClassicSiri) return;
+    %orig;
+}
+- (void)performAceCommand:(id)command conflictTracker:(id)tracker {
+    if (gEnabled && gAlwaysUseGemini && !gUseClassicSiri && command) {
+        if ([command isKindOfClass:NSClassFromString(@"SAUISayIt")] ||
+            [command isKindOfClass:NSClassFromString(@"SAUICloseAssistant")]) {
+            return;
+        }
+    }
+    %orig;
+}
 - (void)speechRecognized:(id)speech {
     %orig;
     if ([speech respondsToSelector:@selector(phrases)]) {
