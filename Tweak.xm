@@ -216,24 +216,6 @@ static void speakTextIfEnabled(NSString *text) {
     });
 }
 
-static NSString *siriAIRunAndCapture(const char *path, const char *const argv[], const char *outPath) {
-    posix_spawn_file_actions_t actions;
-    posix_spawn_file_actions_init(&actions);
-    posix_spawn_file_actions_addopen(&actions, STDIN_FILENO, "/dev/null", O_RDONLY, 0);
-    posix_spawn_file_actions_addopen(&actions, STDOUT_FILENO, outPath, O_WRONLY | O_CREAT | O_TRUNC, 0644);
-    posix_spawn_file_actions_addopen(&actions, STDERR_FILENO, "/dev/null", O_WRONLY, 0);
-
-    pid_t pid = 0;
-    int rc = posix_spawn(&pid, path, &actions, NULL, (char *const *)argv, environ);
-    posix_spawn_file_actions_destroy(&actions);
-    if (rc == 0 && pid > 0) {
-        int status = 0;
-        waitpid(pid, &status, 0);
-    }
-    NSString *raw = [NSString stringWithContentsOfFile:[NSString stringWithUTF8String:outPath] encoding:NSUTF8StringEncoding error:nil];
-    return raw ? [raw stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]] : @"";
-}
-
 static UIWindowScene *activeSiriWindowScene(void) {
     if (gActiveSiriVC && gActiveSiriVC.view.window.windowScene) {
         return gActiveSiriVC.view.window.windowScene;
