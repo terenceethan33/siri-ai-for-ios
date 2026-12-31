@@ -21,7 +21,7 @@
       "class": "DepictionStackView",
       "views": [
         { "class": "DepictionSubheaderView", "useMargins": true, "title": "Features & How to Enable" },
-        { "class": "DepictionMarkdownView", "markdown": "**Gemini (Default)** — Pick Gemini, enter your API key, select a supported model, then tap Apply & Respring.\n\n**ChatGPT (Paid) (beta)** — Pick ChatGPT, enter your paid OpenAI API key (`sk-...`), select a model, then tap Apply & Respring.\n\n**Siri response** — Siri's native response box stays in the same position, blank while the AI answers, then displays the AI text. If the AI request fails, the original Siri text is restored.\n\n**Allow Cellular Data** — Enable this if Gemini or ChatGPT should work on mobile data." }
+        { "class": "DepictionMarkdownView", "markdown": "**Gemini (Default)** — Pick Gemini, enter your API key, select a supported model, then tap Apply & Respring.\n\n**ChatGPT (Paid) (beta)** — Pick ChatGPT, enter your paid OpenAI API key (`sk-...`), select a model, then tap Apply & Respring.\n\n**Siri response** — Siri's native response box stays in the same position, blank while the AI answers, then displays the AI text. Siri's extra native result cards are suppressed during the AI response. If the AI request fails, the original Siri text is restored.\n\n**Allow Cellular Data** — Enable this if Gemini or ChatGPT should work on mobile data." }
       ]
     },
     {

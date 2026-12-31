@@ -32,6 +32,10 @@
 @property (nonatomic, copy) NSString *speakableText;
 @end
 
+@interface SAUIAddViews : NSObject
+@property (nonatomic, copy) NSArray *views;
+@end
+
 @interface AFUISiriCompactViewController : UIViewController
 @end
 
@@ -405,6 +409,20 @@ static NSString *extractTextFromSpeechPhrases(NSArray *phrases) {
     return joined.length > 0 ? joined : nil;
 }
 
+static NSArray *siriAIFilterNativeResults(NSArray *views) {
+    if (![views isKindOfClass:[NSArray class]]) return views;
+    Class userUtteranceClass = NSClassFromString(@"SAUIUserUtteranceView");
+    Class assistantUtteranceClass = NSClassFromString(@"SAUIAssistantUtteranceView");
+    NSMutableArray *keptViews = [NSMutableArray array];
+    for (id view in views) {
+        if ((userUtteranceClass && [view isKindOfClass:userUtteranceClass]) ||
+            (assistantUtteranceClass && [view isKindOfClass:assistantUtteranceClass])) {
+            [keptViews addObject:view];
+        }
+    }
+    return keptViews;
+}
+
 %group SiriAIHooks
 %hook AFUISiriCompactViewController
 - (void)viewDidAppear:(BOOL)animated {
@@ -549,6 +567,23 @@ static NSString *extractTextFromSpeechPhrases(NSArray *phrases) {
         return;
     }
     %orig;
+}
+%end
+
+%hook SAUIAddViews
+- (void)setViews:(NSArray *)views {
+    if (shouldReplaceSiriWithAI() && (gAIRequestPending || gPendingReply.length > 0)) {
+        %orig(siriAIFilterNativeResults(views));
+        return;
+    }
+    %orig;
+}
+- (NSArray *)views {
+    NSArray *views = %orig;
+    if (shouldReplaceSiriWithAI() && (gAIRequestPending || gPendingReply.length > 0)) {
+        return siriAIFilterNativeResults(views);
+    }
+    return views;
 }
 %end
 
