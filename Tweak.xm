@@ -7,6 +7,7 @@
 #define kPrefsSuite @"com.terenceethan33.siriai"
 #define kPrefsChangedNotification "com.terenceethan33.siriai/prefsChanged"
 #define kReloadPrefsNotification "com.terenceethan33.siriai/ReloadPrefs"
+#define kSiriAIBoxTag 933015
 
 @interface AFRequestInfo : NSObject
 @property (nonatomic, copy) NSString *text;
@@ -45,6 +46,15 @@
 @interface SiriSharedUICompactUserUtteranceView : UIView
 @end
 
+@interface SiriSharedUICompactConversationView : UIView
+@end
+
+@interface SiriSharedUICompactAdditionalContentView : UIView
+@end
+
+@interface SiriUIContentPlatterView : UIView
+@end
+
 static BOOL gEnabled = YES;
 static BOOL gAlwaysUseGemini = YES;
 static BOOL gUseClassicSiri = NO;
@@ -64,10 +74,9 @@ static BOOL gAIRequestPending = NO;
 static NSString *gLastHandledQuery = nil;
 static NSDate *gLastHandledDate = nil;
 static NSUInteger gActiveQueryId = 0;
+static __weak UIViewController *gActiveSiriVC = nil;
 static NSString *gPendingReply = nil;
-static NSString *gClassicAssistantText = nil;
-static NSString *gClassicSpeakableText = nil;
-static SAUIAssistantUtteranceView *gAssistantUtterance = nil;
+static NSString *gPendingQuery = nil;
 
 static NSString *formatStopCodeForError(NSError *error) {
     if (!error) return @"SIRIAI_SERVER_ERROR";
@@ -216,6 +225,115 @@ static void speakTextIfEnabled(NSString *text) {
 
 static void dispatchAIQuery(NSString *query);
 
+static UIView *topSiriWindow(void) {
+    UIWindow *topWindow = nil;
+    CGFloat highestWindowLevel = -CGFLOAT_MAX;
+    UIApplication *application = [UIApplication sharedApplication];
+    for (UIScene *scene in application.connectedScenes) {
+        if (![scene isKindOfClass:[UIWindowScene class]]) continue;
+        UIWindowScene *windowScene = (UIWindowScene *)scene;
+        for (UIWindow *window in windowScene.windows) {
+            if (window.hidden || window.alpha <= 0.0) continue;
+            if (window.isKeyWindow) return window;
+            if (window.windowLevel >= highestWindowLevel) {
+                highestWindowLevel = window.windowLevel;
+                topWindow = window;
+            }
+        }
+    }
+    return topWindow;
+}
+
+static UIView *hostViewForSiriBox(void) {
+    UIView *siriView = gActiveSiriVC.isViewLoaded ? gActiveSiriVC.view : nil;
+    if (siriView) return siriView;
+    return topSiriWindow();
+}
+
+static void removeSiriAIBottomBox(void) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        UIView *siriView = gActiveSiriVC.isViewLoaded ? gActiveSiriVC.view : nil;
+        [[siriView viewWithTag:kSiriAIBoxTag] removeFromSuperview];
+        for (UIScene *scene in [UIApplication sharedApplication].connectedScenes) {
+            if (![scene isKindOfClass:[UIWindowScene class]]) continue;
+            for (UIWindow *window in ((UIWindowScene *)scene).windows) {
+                [[window viewWithTag:kSiriAIBoxTag] removeFromSuperview];
+            }
+        }
+        gPendingQuery = nil;
+        gPendingReply = nil;
+    });
+}
+
+static void showSiriAIBottomBox(NSString *queryText, NSString *replyText) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        UIView *hostView = hostViewForSiriBox();
+        if (!hostView) return;
+        [[hostView viewWithTag:kSiriAIBoxTag] removeFromSuperview];
+        gPendingQuery = [queryText copy];
+        gPendingReply = [replyText copy];
+
+        UIVisualEffectView *box = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemMaterial]];
+        box.tag = kSiriAIBoxTag;
+        box.translatesAutoresizingMaskIntoConstraints = NO;
+        box.layer.cornerRadius = 22.0;
+        box.layer.masksToBounds = YES;
+
+        UIStackView *stack = [[UIStackView alloc] init];
+        stack.axis = UILayoutConstraintAxisVertical;
+        stack.spacing = 8.0;
+        stack.translatesAutoresizingMaskIntoConstraints = NO;
+
+        UILabel *queryLabel = [[UILabel alloc] init];
+        queryLabel.text = queryText;
+        queryLabel.font = [UIFont systemFontOfSize:15.0 weight:UIFontWeightMedium];
+        queryLabel.textColor = [UIColor systemBlueColor];
+        queryLabel.numberOfLines = 2;
+        [stack addArrangedSubview:queryLabel];
+
+        UIScrollView *scrollView = [[UIScrollView alloc] init];
+        scrollView.translatesAutoresizingMaskIntoConstraints = NO;
+
+        UILabel *replyLabel = [[UILabel alloc] init];
+        replyLabel.translatesAutoresizingMaskIntoConstraints = NO;
+        replyLabel.text = replyText;
+        replyLabel.font = [UIFont systemFontOfSize:16.0 weight:UIFontWeightSemibold];
+        replyLabel.textColor = [UIColor labelColor];
+        replyLabel.numberOfLines = 0;
+        [scrollView addSubview:replyLabel];
+        [NSLayoutConstraint activateConstraints:@[
+            [replyLabel.topAnchor constraintEqualToAnchor:scrollView.contentLayoutGuide.topAnchor],
+            [replyLabel.bottomAnchor constraintEqualToAnchor:scrollView.contentLayoutGuide.bottomAnchor],
+            [replyLabel.leadingAnchor constraintEqualToAnchor:scrollView.contentLayoutGuide.leadingAnchor],
+            [replyLabel.trailingAnchor constraintEqualToAnchor:scrollView.contentLayoutGuide.trailingAnchor],
+            [replyLabel.widthAnchor constraintEqualToAnchor:scrollView.frameLayoutGuide.widthAnchor]
+        ]];
+        NSLayoutConstraint *scrollHeight = [scrollView.heightAnchor constraintEqualToAnchor:replyLabel.heightAnchor];
+        scrollHeight.priority = UILayoutPriorityDefaultHigh;
+        [NSLayoutConstraint activateConstraints:@[
+            scrollHeight,
+            [scrollView.heightAnchor constraintLessThanOrEqualToConstant:200.0]
+        ]];
+        [stack addArrangedSubview:scrollView];
+
+        [box.contentView addSubview:stack];
+        [NSLayoutConstraint activateConstraints:@[
+            [stack.topAnchor constraintEqualToAnchor:box.contentView.topAnchor constant:14.0],
+            [stack.bottomAnchor constraintEqualToAnchor:box.contentView.bottomAnchor constant:-14.0],
+            [stack.leadingAnchor constraintEqualToAnchor:box.contentView.leadingAnchor constant:16.0],
+            [stack.trailingAnchor constraintEqualToAnchor:box.contentView.trailingAnchor constant:-16.0]
+        ]];
+
+        [hostView addSubview:box];
+        [hostView bringSubviewToFront:box];
+        [NSLayoutConstraint activateConstraints:@[
+            [box.leadingAnchor constraintEqualToAnchor:hostView.leadingAnchor constant:16.0],
+            [box.trailingAnchor constraintEqualToAnchor:hostView.trailingAnchor constant:-16.0],
+            [box.bottomAnchor constraintEqualToAnchor:hostView.safeAreaLayoutGuide.bottomAnchor constant:-96.0]
+        ]];
+    });
+}
+
 static void queryGeminiWithPrompt(NSString *prompt, void (^completion)(NSString * _Nullable reply, NSError * _Nullable error)) {
     if (isModelBlocked(gModel)) {
         if (completion) completion([NSString stringWithFormat:@"SIRIAI_BAD_MODEL — Blocked model: %@. Select Gemini 3.x or 4.x in Settings → SiriAI.", gModel], nil);
@@ -322,10 +440,8 @@ static void dispatchAIQuery(NSString *query) {
     if (!shouldHandleQuery(query)) return;
     gActiveQueryId++;
     gAIRequestPending = YES;
-    gPendingReply = nil;
-    gClassicAssistantText = nil;
-    gClassicSpeakableText = nil;
-    gAssistantUtterance = nil;
+    gPendingQuery = [query copy];
+    gPendingReply = @"Thinking...";
     NSUInteger qid = gActiveQueryId;
     __block UIBackgroundTaskIdentifier bgTask = [[UIApplication sharedApplication] beginBackgroundTaskWithExpirationHandler:^{
         if (bgTask != UIBackgroundTaskInvalid) {
@@ -333,6 +449,7 @@ static void dispatchAIQuery(NSString *query) {
             bgTask = UIBackgroundTaskInvalid;
         }
     }];
+    showSiriAIBottomBox(query, @"Thinking...");
     queryAIWithPrompt(query, ^(NSString *reply, NSError *error) {
         if (bgTask != UIBackgroundTaskInvalid) {
             [[UIApplication sharedApplication] endBackgroundTask:bgTask];
@@ -341,20 +458,9 @@ static void dispatchAIQuery(NSString *query) {
         dispatch_async(dispatch_get_main_queue(), ^{
             if (qid != gActiveQueryId) return;
             gAIRequestPending = NO;
-            if (!reply || [reply hasPrefix:@"SIRIAI_"]) {
-                gPendingReply = nil;
-                if (gAssistantUtterance) {
-                    gAssistantUtterance.text = gClassicAssistantText ?: @"";
-                    gAssistantUtterance.speakableText = gClassicSpeakableText ?: @"";
-                }
-                return;
-            }
-            gPendingReply = [reply copy];
-            if (gAssistantUtterance) {
-                gAssistantUtterance.text = reply;
-                gAssistantUtterance.speakableText = reply;
-            }
-            speakTextIfEnabled(reply);
+            NSString *answer = reply ?: @"SIRIAI_SERVER_ERROR — SiriAI did not receive a response.";
+            showSiriAIBottomBox(gPendingQuery ?: query, answer);
+            if (![answer hasPrefix:@"SIRIAI_"]) speakTextIfEnabled(answer);
         });
     });
 }
@@ -412,11 +518,11 @@ static NSString *extractTextFromSpeechPhrases(NSArray *phrases) {
 static NSArray *siriAIFilterNativeResults(NSArray *views) {
     if (![views isKindOfClass:[NSArray class]]) return views;
     Class userUtteranceClass = NSClassFromString(@"SAUIUserUtteranceView");
-    Class assistantUtteranceClass = NSClassFromString(@"SAUIAssistantUtteranceView");
     NSMutableArray *keptViews = [NSMutableArray array];
     for (id view in views) {
-        if ((userUtteranceClass && [view isKindOfClass:userUtteranceClass]) ||
-            (assistantUtteranceClass && [view isKindOfClass:assistantUtteranceClass])) {
+        if (userUtteranceClass && [view isKindOfClass:userUtteranceClass]) {
+            NSString *text = [view respondsToSelector:@selector(text)] ? [view valueForKey:@"text"] : nil;
+            if ([text isKindOfClass:[NSString class]] && text.length > 0) dispatchAIQuery(text);
             [keptViews addObject:view];
         }
     }
@@ -427,16 +533,18 @@ static NSArray *siriAIFilterNativeResults(NSArray *views) {
 %hook AFUISiriCompactViewController
 - (void)viewDidAppear:(BOOL)animated {
     %orig;
+    gActiveSiriVC = self;
     loadPreferences();
+    if (gPendingQuery.length > 0) {
+        showSiriAIBottomBox(gPendingQuery, gPendingReply ?: @"Thinking...");
+    }
 }
 - (void)viewWillDisappear:(BOOL)animated {
     %orig;
     gActiveQueryId++;
     gAIRequestPending = NO;
-    gPendingReply = nil;
-    gAssistantUtterance = nil;
-    gClassicAssistantText = nil;
-    gClassicSpeakableText = nil;
+    removeSiriAIBottomBox();
+    gActiveSiriVC = nil;
     if (gSynthesizer && gSynthesizer.isSpeaking) [gSynthesizer stopSpeakingAtBoundary:AVSpeechBoundaryImmediate];
     releaseAudioSession();
 }
@@ -448,16 +556,18 @@ static NSArray *siriAIFilterNativeResults(NSArray *views) {
 %hook AFUISiriViewController
 - (void)viewDidAppear:(BOOL)animated {
     %orig;
+    gActiveSiriVC = self;
     loadPreferences();
+    if (gPendingQuery.length > 0) {
+        showSiriAIBottomBox(gPendingQuery, gPendingReply ?: @"Thinking...");
+    }
 }
 - (void)viewWillDisappear:(BOOL)animated {
     %orig;
     gActiveQueryId++;
     gAIRequestPending = NO;
-    gPendingReply = nil;
-    gAssistantUtterance = nil;
-    gClassicAssistantText = nil;
-    gClassicSpeakableText = nil;
+    removeSiriAIBottomBox();
+    gActiveSiriVC = nil;
     if (gSynthesizer && gSynthesizer.isSpeaking) [gSynthesizer stopSpeakingAtBoundary:AVSpeechBoundaryImmediate];
     releaseAudioSession();
 }
@@ -542,37 +652,13 @@ static NSArray *siriAIFilterNativeResults(NSArray *views) {
 %end
 
 %hook SAUIAssistantUtteranceView
-- (void)setText:(NSString *)text {
-    if (shouldReplaceSiriWithAI() && gAIRequestPending) {
-        gAssistantUtterance = self;
-        if (text.length > 0 && gClassicAssistantText.length == 0) gClassicAssistantText = [text copy];
-        %orig(@"");
-        return;
-    }
-    if (shouldReplaceSiriWithAI() && gPendingReply.length > 0) {
-        %orig(gPendingReply);
-        return;
-    }
-    %orig;
-}
-- (void)setSpeakableText:(NSString *)speakableText {
-    if (shouldReplaceSiriWithAI() && gAIRequestPending) {
-        gAssistantUtterance = self;
-        if (speakableText.length > 0 && gClassicSpeakableText.length == 0) gClassicSpeakableText = [speakableText copy];
-        %orig(@"");
-        return;
-    }
-    if (shouldReplaceSiriWithAI() && gPendingReply.length > 0) {
-        %orig(gPendingReply);
-        return;
-    }
-    %orig;
-}
+- (void)setText:(NSString *)text { %orig(shouldReplaceSiriWithAI() ? @"" : text); }
+- (void)setSpeakableText:(NSString *)speakableText { %orig(shouldReplaceSiriWithAI() ? @"" : speakableText); }
 %end
 
 %hook SAUIAddViews
 - (void)setViews:(NSArray *)views {
-    if (shouldReplaceSiriWithAI() && (gAIRequestPending || gPendingReply.length > 0)) {
+    if (shouldReplaceSiriWithAI()) {
         %orig(siriAIFilterNativeResults(views));
         return;
     }
@@ -580,7 +666,7 @@ static NSArray *siriAIFilterNativeResults(NSArray *views) {
 }
 - (NSArray *)views {
     NSArray *views = %orig;
-    if (shouldReplaceSiriWithAI() && (gAIRequestPending || gPendingReply.length > 0)) {
+    if (shouldReplaceSiriWithAI()) {
         return siriAIFilterNativeResults(views);
     }
     return views;
@@ -593,6 +679,7 @@ static NSArray *siriAIFilterNativeResults(NSArray *views) {
     if (shouldReplaceSiriWithAI()) {
         NSString *t = extractAnyTextFromView(self);
         if (t.length > 0) dispatchAIQuery(t);
+        self.hidden = YES;
     }
 }
 - (void)setSpeechRecognitionHypothesis:(id)hypothesis {
@@ -607,6 +694,18 @@ static NSArray *siriAIFilterNativeResults(NSArray *views) {
         }
     }
 }
+%end
+
+%hook SiriSharedUICompactConversationView
+- (void)layoutSubviews { %orig; if (shouldReplaceSiriWithAI()) self.hidden = YES; }
+%end
+
+%hook SiriSharedUICompactAdditionalContentView
+- (void)layoutSubviews { %orig; if (shouldReplaceSiriWithAI()) self.hidden = YES; }
+%end
+
+%hook SiriUIContentPlatterView
+- (void)layoutSubviews { %orig; if (shouldReplaceSiriWithAI()) self.hidden = YES; }
 %end
 
 %end

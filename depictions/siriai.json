@@ -9,7 +9,7 @@
       "class": "DepictionStackView",
       "views": [
         { "class": "DepictionSubheaderView", "useMargins": true, "title": "SiriAI" },
-        { "class": "DepictionMarkdownView", "markdown": "Add **Gemini** or **ChatGPT (Paid) (beta)** answers to classic Siri on rootful & rootless iOS 15–16+.\n\nKeeps Siri's native response box in place and fills it with the AI answer. Includes **Orb + Chat** in Settings and online provider **Stop Codes**." },
+        { "class": "DepictionMarkdownView", "markdown": "Add **Gemini** or **ChatGPT (Paid) (beta)** answers to Siri on rootful & rootless iOS 15–16+.\n\nHides Siri's stock response cards and displays the AI answer in a single frosted bottom box. Includes **Orb + Chat** in Settings and online provider **Stop Codes**." },
         { "class": "DepictionSeparatorView" },
         { "class": "DepictionTableTextView", "title": "Version", "text": "2.0" },
         { "class": "DepictionTableTextView", "title": "Compatibility", "text": "iOS 15.0 – 16.x (Rootful & Rootless)" },
@@ -21,7 +21,7 @@
       "class": "DepictionStackView",
       "views": [
         { "class": "DepictionSubheaderView", "useMargins": true, "title": "Features & How to Enable" },
-        { "class": "DepictionMarkdownView", "markdown": "**Gemini (Default)** — Pick Gemini, enter your API key, select a supported model, then tap Apply & Respring.\n\n**ChatGPT (Paid) (beta)** — Pick ChatGPT, enter your paid OpenAI API key (`sk-...`), select a model, then tap Apply & Respring.\n\n**Siri response** — Siri's native response box stays in the same position, blank while the AI answers, then displays the AI text. Siri's extra native result cards are suppressed during the AI response. If the AI request fails, the original Siri text is restored.\n\n**Allow Cellular Data** — Enable this if Gemini or ChatGPT should work on mobile data." }
+        { "class": "DepictionMarkdownView", "markdown": "**Gemini (Default)** — Pick Gemini, enter your API key, select a supported model, then tap Apply & Respring.\n\n**ChatGPT (Paid) (beta)** — Pick ChatGPT, enter your paid OpenAI API key (`sk-...`), select a model, then tap Apply & Respring.\n\n**Siri response** — Siri's stock response and result cards are hidden while SiriAI is enabled. The spoken query and Gemini or ChatGPT answer appear in one frosted bottom box; provider errors are shown there rather than falling back to Siri's stock answer.\n\n**Allow Cellular Data** — Enable this if Gemini or ChatGPT should work on mobile data." }
       ]
     },
     {
