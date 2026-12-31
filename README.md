@@ -11,7 +11,7 @@ An open-source iOS jailbreak tweak for **Rootful (`iphoneos-arm`)** and **Rootle
 - **2 AI Providers:**
   - **Gemini:** Supports Gemini 3.x & 4.x models with configurable thinking levels (models below 3.0 are blocked).
   - **ChatGPT (Paid) (beta):** Use your own paid OpenAI API key (`gpt-4.1`, `gpt-4.1-mini`, `gpt-4o`, `gpt-4o-mini`, `o4-mini`).
-- **Classic Siri + AI:** Keeps Siri's native conversation and fallback responses visible, with AI answers shown in a frosted response card and **Open SiriAI (Orb + Chat)** in Settings.
+- **Classic Siri + AI:** Keeps Siri's native response box in place, blank while Gemini or ChatGPT is working and filled with the AI answer when it arrives. Classic Siri text is restored if the AI request fails. Includes **Open SiriAI (Orb + Chat)** in Settings.
 - **Safe Setup:** Siri remains available when the selected AI provider is not configured or cannot answer.
 - **Voice Output & Quick Toggles:** Speaks replies via `AVSpeechSynthesizer`, with **Always Ask AI**, **Use Classic Siri**, and **Allow Cellular Data** toggles.
 - **Stop Codes:** `SIRIAI_*` codes help troubleshoot online provider errors.
