@@ -10,7 +10,7 @@
 			<key>label</key>
 			<string>General</string>
 			<key>footerText</key>
-			<string>SiriAI 2.0.1 (Rootful &amp; Rootless, iOS 15.0 - 16.x). Classic Siri remains active until the selected AI provider is configured.</string>
+			<string>SiriAI 2.0 (Rootful &amp; Rootless, iOS 15.0 - 16.x). Classic Siri stays visible when the selected AI provider cannot answer.</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -92,14 +92,6 @@
 		</dict>
 		<dict>
 			<key>action</key>
-			<string>openFilesInstalled</string>
-			<key>cell</key>
-			<string>PSButtonCell</string>
-			<key>label</key>
-			<string>Files Installed</string>
-		</dict>
-		<dict>
-			<key>action</key>
 			<string>openTips</string>
 			<key>cell</key>
 			<string>PSButtonCell</string>
@@ -133,13 +125,11 @@
 			<array>
 				<string>Gemini</string>
 				<string>ChatGPT (beta)</string>
-				<string>Local AI</string>
 			</array>
 			<key>validValues</key>
 			<array>
 				<string>gemini</string>
 				<string>chatgpt</string>
-				<string>local</string>
 			</array>
 			<key>PostNotification</key>
 			<string>com.terenceethan33.siriai/prefsChanged</string>
@@ -289,106 +279,6 @@
 			</array>
 			<key>PostNotification</key>
 			<string>com.terenceethan33.siriai/prefsChanged</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>Local AI &amp; Offline Siri (beta)</string>
-			<key>footerText</key>
-			<string>Download a .gguf model + Offline Voice (Whisper 32 MB) so Siri itself works offline. Tap Start Local Server and wait 5–10s on A10.</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<false/>
-			<key>defaults</key>
-			<string>com.terenceethan33.siriai</string>
-			<key>key</key>
-			<string>useLocalAI</string>
-			<key>label</key>
-			<string>Use Local AI (beta)</string>
-			<key>PostNotification</key>
-			<string>com.terenceethan33.siriai/prefsChanged</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSEditTextCell</string>
-			<key>defaults</key>
-			<string>com.terenceethan33.siriai</string>
-			<key>key</key>
-			<string>localServerUrl</string>
-			<key>label</key>
-			<string>Local Server URL</string>
-			<key>placeholder</key>
-			<string>http://127.0.0.1:8080/v1/chat/completions</string>
-			<key>PostNotification</key>
-			<string>com.terenceethan33.siriai/prefsChanged</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSLinkListCell</string>
-			<key>default</key>
-			<string>qwen2.5-0.5b-instruct-q4_k_m.gguf</string>
-			<key>defaults</key>
-			<string>com.terenceethan33.siriai</string>
-			<key>detail</key>
-			<string>PSListItemsController</string>
-			<key>key</key>
-			<string>localModel</string>
-			<key>label</key>
-			<string>Local Model (.gguf)</string>
-			<key>validTitles</key>
-			<array>
-				<string>SmolLM2 360M (Fastest, 386 MB)</string>
-				<string>Qwen 2.5 0.5B (Fast, 491 MB)</string>
-				<string>TinyLlama 1.1B (669 MB)</string>
-				<string>Gemma 3 1B (806 MB)</string>
-				<string>Llama 3.2 1B (808 MB)</string>
-			</array>
-			<key>validValues</key>
-			<array>
-				<string>smollm2-360m-instruct-q8_0.gguf</string>
-				<string>qwen2.5-0.5b-instruct-q4_k_m.gguf</string>
-				<string>tinyllama-1.1b-chat-v1.0.Q4_K_M.gguf</string>
-				<string>gemma-3-1b-it-Q4_K_M.gguf</string>
-				<string>Llama-3.2-1B-Instruct-Q4_K_M.gguf</string>
-			</array>
-			<key>PostNotification</key>
-			<string>com.terenceethan33.siriai/prefsChanged</string>
-		</dict>
-		<dict>
-			<key>action</key>
-			<string>downloadSelectedLocalModel</string>
-			<key>cell</key>
-			<string>PSButtonCell</string>
-			<key>label</key>
-			<string>Download Selected Local Model</string>
-		</dict>
-		<dict>
-			<key>action</key>
-			<string>downloadWhisperModel</string>
-			<key>cell</key>
-			<string>PSButtonCell</string>
-			<key>label</key>
-			<string>Download Offline Voice for Siri (32 MB)</string>
-		</dict>
-		<dict>
-			<key>action</key>
-			<string>startLocalServer</string>
-			<key>cell</key>
-			<string>PSButtonCell</string>
-			<key>label</key>
-			<string>Start Local Server</string>
-		</dict>
-		<dict>
-			<key>action</key>
-			<string>stopLocalServer</string>
-			<key>cell</key>
-			<string>PSButtonCell</string>
-			<key>label</key>
-			<string>Stop Local Server</string>
 		</dict>
 		<dict>
 			<key>cell</key>

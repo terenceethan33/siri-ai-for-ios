@@ -9,7 +9,7 @@
       "class": "DepictionStackView",
       "views": [
         { "class": "DepictionSubheaderView", "useMargins": true, "title": "SiriAI" },
-        { "class": "DepictionMarkdownView", "markdown": "Replace Apple Siri on rootful & rootless iOS 15–16+ with **Gemini**, **ChatGPT (Paid) (beta)**, or **Offline Local AI** powered by `llama.cpp` and `whisper.cpp`.\n\nIncludes a frosted **Orb + Chat** overlay, **Files Installed** manager, and Windows-style **Stop Codes**." },
+        { "class": "DepictionMarkdownView", "markdown": "Add **Gemini** or **ChatGPT (Paid) (beta)** answers to classic Siri on rootful & rootless iOS 15–16+.\n\nKeeps Siri's native conversation and fallback responses visible, with a frosted **Orb + Chat** overlay and online provider **Stop Codes**." },
         { "class": "DepictionSeparatorView" },
         { "class": "DepictionTableTextView", "title": "Version", "text": "2.0" },
         { "class": "DepictionTableTextView", "title": "Compatibility", "text": "iOS 15.0 – 16.x (Rootful & Rootless)" },
@@ -21,7 +21,7 @@
       "class": "DepictionStackView",
       "views": [
         { "class": "DepictionSubheaderView", "useMargins": true, "title": "Features & How to Enable" },
-        { "class": "DepictionMarkdownView", "markdown": "**Gemini (Default)** — Pick Gemini under AI Provider, paste your API key, pick Gemini 3.5 Flash Lite or Gemini 3.8 Flash, and tap Apply & Respring. Times out after 60s.\n\n**ChatGPT (Paid) (beta)** — Pick ChatGPT (beta), paste your paid OpenAI API key (`sk-...`), pick a model, and tap Apply & Respring.\n\n**Offline Siri (Local AI + whisper.cpp)** — Pick a `.gguf` model, tap Download Selected Local Model, tap Download Offline Voice for Siri (32 MB), turn ON Use Local AI (beta), and tap Start Local Server. Open Siri offline and tap Offline Mic or Type inside the card.\n\n**Use Classic Siri** — Toggle ON anytime to get normal Apple Siri back.\n\n**Allow Cellular Data** — Leave ON so Gemini and ChatGPT work on mobile data and Wi-Fi.\n\n**Files Installed** — Check bundled engines and swipe left on downloaded models to delete them." }
+        { "class": "DepictionMarkdownView", "markdown": "**Gemini (Default)** — Pick Gemini, enter your API key, select a supported model, then tap Apply & Respring.\n\n**ChatGPT (Paid) (beta)** — Pick ChatGPT, enter your paid OpenAI API key (`sk-...`), select a model, then tap Apply & Respring.\n\n**Classic Siri** — Siri's native conversation stays visible. SiriAI adds its answer when the selected provider is available; Siri continues to handle requests when setup or network access is unavailable.\n\n**Allow Cellular Data** — Enable this if Gemini or ChatGPT should work on mobile data." }
       ]
     },
     {
@@ -29,10 +29,7 @@
       "class": "DepictionStackView",
       "views": [
         { "class": "DepictionSubheaderView", "useMargins": true, "title": "Online Stop Codes (Gemini / ChatGPT)" },
-        { "class": "DepictionMarkdownView", "markdown": "- **SIRIAI_NO_API_KEY** — API key is empty.\n- **SIRIAI_INVALID_KEY** — HTTP `401` / `403` wrong or expired key.\n- **SIRIAI_BAD_MODEL** — HTTP `404` or blocked model (< Gemini 3.x).\n- **SIRIAI_RATE_LIMIT** — HTTP `429` quota hit or too many requests.\n- **SIRIAI_TIMEOUT** — Online request took longer than 60s.\n- **SIRIAI_SERVER_ERROR** — HTTP `500`–`503` server issue.\n- **SIRIAI_NO_INTERNET** — Offline, DNS failed, or cellular blocked." },
-        { "class": "DepictionSeparatorView" },
-        { "class": "DepictionSubheaderView", "useMargins": true, "title": "Local AI Stop Codes (llama.cpp)" },
-        { "class": "DepictionMarkdownView", "markdown": "- **SIRIAI_SERVER_ERROR_LOCAL_AI** — Local server crashed / HTTP `500`–`502`.\n- **SIRIAI_LOCAL_OFFLINE** — Could not reach `127.0.0.1:8080`.\n- **SIRIAI_LOCAL_TIMEOUT** — Took too long on A10.\n- **SIRIAI_LOCAL_BAD_URL** — Invalid URL (use `http://`).\n- **SIRIAI_LOCAL_MODEL_MISSING** — HTTP `404` no `.gguf` loaded.\n- **SIRIAI_LOCAL_ENGINE_BUSY** — HTTP `429` / `503` still loading.\n- **SIRIAI_LOCAL_BAD_JSON** — Unreadable non-JSON output.\n- **SIRIAI_LOCAL_EMPTY_REPLY** — HTTP `200` with blank reply." }
+        { "class": "DepictionMarkdownView", "markdown": "- **SIRIAI_NO_API_KEY** — API key is empty.\n- **SIRIAI_INVALID_KEY** — HTTP `401` / `403` wrong or expired key.\n- **SIRIAI_BAD_MODEL** — HTTP `404` or blocked model (< Gemini 3.x).\n- **SIRIAI_RATE_LIMIT** — HTTP `429` quota hit or too many requests.\n- **SIRIAI_TIMEOUT** — Online request took longer than 60s.\n- **SIRIAI_SERVER_ERROR** — HTTP `500`–`503` server issue.\n- **SIRIAI_NO_INTERNET** — Offline, DNS failed, or cellular blocked." }
       ]
     }
   ]

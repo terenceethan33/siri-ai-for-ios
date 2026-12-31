@@ -1,8 +1,8 @@
 Package: com.terenceethan33.siriai
 Name: SiriAI
-Version: 2.0.1
+Version: 2.0
 Architecture: iphoneos-arm
-Description: Replace Apple Siri with Gemini, ChatGPT (beta), or Local AI (llama.cpp + whisper.cpp) on Rootful & Rootless iOS 15-16+.
+Description: Add Gemini or ChatGPT (beta) answers to classic Siri on Rootful & Rootless iOS 15-16+.
 Maintainer: terenceethan33
 Author: terenceethan33
 Section: Tweaks

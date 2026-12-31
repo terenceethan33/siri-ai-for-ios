@@ -14,8 +14,8 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install ldid, dpkg, and cmake
-        run: brew install ldid dpkg cmake
+      - name: Install ldid and dpkg
+        run: brew install ldid dpkg
 
       - name: Install Theos
         run: |
@@ -23,76 +23,6 @@ jobs:
           mkdir -p "$HOME/theos/sdks"
           git clone --depth 1 https://github.com/theos/sdks.git /tmp/sdks
           cp -r /tmp/sdks/iPhoneOS15.5.sdk "$HOME/theos/sdks/" || cp -r /tmp/sdks/iPhoneOS*.sdk "$HOME/theos/sdks/"
-
-      - name: Build llama.cpp server (arm64 iOS 15+)
-        run: |
-          git clone --depth 1 https://github.com/ggml-org/llama.cpp.git /tmp/llama.cpp
-          python3 - << 'EOF'
-          p = "/tmp/llama.cpp/tools/server/CMakeLists.txt"
-          with open(p, "r") as f:
-              s = f.read()
-          s = s.replace("install(TARGETS ${TARGET} RUNTIME)", "install(TARGETS ${TARGET} RUNTIME BUNDLE DESTINATION bin)")
-          with open(p, "w") as f:
-              f.write(s)
-          EOF
-          SDK_PATH=$(xcrun --sdk iphoneos --show-sdk-path)
-          cmake -S /tmp/llama.cpp -B /tmp/llama-build \
-            -DCMAKE_SYSTEM_NAME=iOS \
-            -DCMAKE_OSX_ARCHITECTURES=arm64 \
-            -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 \
-            -DCMAKE_OSX_SYSROOT="$SDK_PATH" \
-            -DCMAKE_MACOSX_BUNDLE=OFF \
-            -DCMAKE_INSTALL_PREFIX=/usr \
-            -DCMAKE_XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED=NO \
-            -DGGML_METAL=OFF \
-            -DGGML_OPENMP=OFF \
-            -DLLAMA_BUILD_TESTS=OFF \
-            -DLLAMA_BUILD_EXAMPLES=OFF \
-            -DLLAMA_BUILD_SERVER=ON \
-            -DLLAMA_OPENSSL=OFF \
-            -DBUILD_SHARED_LIBS=OFF \
-            -DCMAKE_BUILD_TYPE=Release
-          cmake --build /tmp/llama-build --target llama-server -j$(sysctl -n hw.ncpu)
-          mkdir -p layout/usr/bin
-          BIN_PATH=$(find /tmp/llama-build -name "llama-server" -type f | head -n 1)
-          cp "$BIN_PATH" layout/usr/bin/siriai-llama-server
-          ldid -S layout/usr/bin/siriai-llama-server
-          chmod +x layout/usr/bin/siriai-llama-server
-
-      - name: Build whisper.cpp CLI (arm64 iOS 15+)
-        run: |
-          git clone --depth 1 https://github.com/ggml-org/whisper.cpp.git /tmp/whisper.cpp
-          python3 - << 'EOF'
-          import re
-          p = "/tmp/whisper.cpp/examples/common-whisper.cpp"
-          with open(p, "r") as f:
-              s = f.read()
-          s, n = re.subn(r'\bint\s+ret\s*=\s*system\([^;]*\);', 'int ret = -1; /* disabled for iOS SDK */', s)
-          print(f"Patched {n} system() call(s) in common-whisper.cpp")
-          with open(p, "w") as f:
-              f.write(s)
-          EOF
-          SDK_PATH=$(xcrun --sdk iphoneos --show-sdk-path)
-          cmake -S /tmp/whisper.cpp -B /tmp/whisper-build \
-            -DCMAKE_SYSTEM_NAME=iOS \
-            -DCMAKE_OSX_ARCHITECTURES=arm64 \
-            -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 \
-            -DCMAKE_OSX_SYSROOT="$SDK_PATH" \
-            -DCMAKE_MACOSX_BUNDLE=OFF \
-            -DCMAKE_INSTALL_PREFIX=/usr \
-            -DCMAKE_XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED=NO \
-            -DGGML_METAL=OFF \
-            -DGGML_OPENMP=OFF \
-            -DWHISPER_BUILD_TESTS=OFF \
-            -DWHISPER_BUILD_EXAMPLES=ON \
-            -DBUILD_SHARED_LIBS=OFF \
-            -DCMAKE_BUILD_TYPE=Release
-          cmake --build /tmp/whisper-build --target whisper-cli -j$(sysctl -n hw.ncpu)
-          mkdir -p layout/usr/bin
-          BIN_PATH=$(find /tmp/whisper-build -name "whisper-cli" -type f | head -n 1)
-          cp "$BIN_PATH" layout/usr/bin/siriai-whisper-cli
-          ldid -S layout/usr/bin/siriai-whisper-cli
-          chmod +x layout/usr/bin/siriai-whisper-cli
 
       - name: Build Rootful DEB (iphoneos-arm)
         run: |
