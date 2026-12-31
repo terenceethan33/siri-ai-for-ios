@@ -10,7 +10,7 @@
 			<key>label</key>
 			<string>General</string>
 			<key>footerText</key>
-			<string>SiriAI 2.0 (Rootful &amp; Rootless, iOS 15.0 - 16.x).</string>
+			<string>SiriAI 2.0.1 (Rootful &amp; Rootless, iOS 15.0 - 16.x). Classic Siri remains active until the selected AI provider is configured.</string>
 		</dict>
 		<dict>
 			<key>cell</key>

@@ -247,6 +247,13 @@ static void prefsChangedCallback(CFNotificationCenterRef center, void *observer,
     loadPreferences();
 }
 
+static BOOL shouldReplaceSiriWithAI(void) {
+    if (!gEnabled || !gAlwaysUseGemini || gUseClassicSiri) return NO;
+    if (gUseLocalAI || [gProvider isEqualToString:@"local"]) return YES;
+    if ([gProvider isEqualToString:@"chatgpt"]) return gOpenAIAPIKey.length > 0;
+    return gAPIKey.length > 0 && !isModelBlocked(gModel);
+}
+
 static void releaseAudioSession(void) {
     [[AVAudioSession sharedInstance] setActive:NO withOptions:AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation error:nil];
 }
@@ -630,7 +637,7 @@ static void queryAIWithPrompt(NSString *prompt, void (^completion)(NSString * _N
 
 static BOOL shouldHandleQuery(NSString *query) {
     loadPreferences();
-    if (!gEnabled || !gAlwaysUseGemini || gUseClassicSiri || !query || query.length == 0) return NO;
+    if (!shouldReplaceSiriWithAI() || !query || query.length == 0) return NO;
     NSString *trimmed = [query stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
     if (trimmed.length == 0 || [trimmed isEqualToString:@"..."] || [trimmed isEqualToString:@"…"]) return NO;
     if (gLastHandledQuery && [gLastHandledQuery isEqualToString:trimmed] && gLastHandledDate && [[NSDate date] timeIntervalSinceDate:gLastHandledDate] < 3.0) return NO;
@@ -721,7 +728,7 @@ static NSString *extractTextFromSpeechPhrases(NSArray *phrases) {
     loadPreferences();
     if (gPendingReply.length > 0) {
         showSiriAIBottomBox(gPendingQuery, gPendingReply);
-    } else if (gEnabled && gAlwaysUseGemini && !gUseClassicSiri && (gUseLocalAI || [gProvider isEqualToString:@"local"])) {
+    } else if (shouldReplaceSiriWithAI() && (gUseLocalAI || [gProvider isEqualToString:@"local"])) {
         showSiriAIBottomBox(@"Local AI (Offline)", @"Speak normally if online, or tap Offline Mic / Type below.");
     }
 }
@@ -735,11 +742,11 @@ static NSString *extractTextFromSpeechPhrases(NSArray *phrases) {
     releaseAudioSession();
 }
 - (void)dismissViewControllerAnimated:(BOOL)flag completion:(id)completion {
-    if (gWaitingForAI && gEnabled && gAlwaysUseGemini && !gUseClassicSiri) return;
+    if (gWaitingForAI && shouldReplaceSiriWithAI()) return;
     %orig;
 }
 - (void)siriDidDeactivate {
-    if (gWaitingForAI && gEnabled && gAlwaysUseGemini && !gUseClassicSiri) return;
+    if (gWaitingForAI && shouldReplaceSiriWithAI()) return;
     %orig;
 }
 - (void)siriSession:(id)session didRecognizeSpeechPhrases:(NSArray *)phrases correctionIdentifier:(id)identifier {
@@ -754,7 +761,7 @@ static NSString *extractTextFromSpeechPhrases(NSArray *phrases) {
     loadPreferences();
     if (gPendingReply.length > 0) {
         showSiriAIBottomBox(gPendingQuery, gPendingReply);
-    } else if (gEnabled && gAlwaysUseGemini && !gUseClassicSiri && (gUseLocalAI || [gProvider isEqualToString:@"local"])) {
+    } else if (shouldReplaceSiriWithAI() && (gUseLocalAI || [gProvider isEqualToString:@"local"])) {
         showSiriAIBottomBox(@"Local AI (Offline)", @"Speak normally if online, or tap Offline Mic / Type below.");
     }
 }
@@ -768,11 +775,11 @@ static NSString *extractTextFromSpeechPhrases(NSArray *phrases) {
     releaseAudioSession();
 }
 - (void)dismissViewControllerAnimated:(BOOL)flag completion:(id)completion {
-    if (gWaitingForAI && gEnabled && gAlwaysUseGemini && !gUseClassicSiri) return;
+    if (gWaitingForAI && shouldReplaceSiriWithAI()) return;
     %orig;
 }
 - (void)siriDidDeactivate {
-    if (gWaitingForAI && gEnabled && gAlwaysUseGemini && !gUseClassicSiri) return;
+    if (gWaitingForAI && shouldReplaceSiriWithAI()) return;
     %orig;
 }
 - (void)siriSession:(id)session didRecognizeSpeechPhrases:(NSArray *)phrases correctionIdentifier:(id)identifier {
@@ -790,15 +797,15 @@ static NSString *extractTextFromSpeechPhrases(NSArray *phrases) {
 
 %hook AFUISiriSession
 - (void)end {
-    if (gWaitingForAI && gEnabled && gAlwaysUseGemini && !gUseClassicSiri) return;
+    if (gWaitingForAI && shouldReplaceSiriWithAI()) return;
     %orig;
 }
 - (void)endWithError:(id)error {
-    if (gWaitingForAI && gEnabled && gAlwaysUseGemini && !gUseClassicSiri) return;
+    if (gWaitingForAI && shouldReplaceSiriWithAI()) return;
     %orig;
 }
 - (void)performAceCommand:(id)command conflictTracker:(id)tracker {
-    if (gEnabled && gAlwaysUseGemini && !gUseClassicSiri && command) {
+    if (shouldReplaceSiriWithAI() && command) {
         if ([command isKindOfClass:NSClassFromString(@"SAUISayIt")] ||
             [command isKindOfClass:NSClassFromString(@"SAUICloseAssistant")]) {
             return;
@@ -861,15 +868,15 @@ static NSString *extractTextFromSpeechPhrases(NSArray *phrases) {
 %end
 
 %hook SAUIAssistantUtteranceView
-- (void)setText:(NSString *)text { if (gEnabled && gAlwaysUseGemini && !gUseClassicSiri) { %orig(@""); return; } %orig; }
-- (void)setSpeakableText:(NSString *)speakableText { if (gEnabled && gAlwaysUseGemini && !gUseClassicSiri) { %orig(@""); return; } %orig; }
-- (NSString *)text { if (gEnabled && gAlwaysUseGemini && !gUseClassicSiri) return @""; return %orig; }
-- (NSString *)speakableText { if (gEnabled && gAlwaysUseGemini && !gUseClassicSiri) return @""; return %orig; }
+- (void)setText:(NSString *)text { if (shouldReplaceSiriWithAI()) { %orig(@""); return; } %orig; }
+- (void)setSpeakableText:(NSString *)speakableText { if (shouldReplaceSiriWithAI()) { %orig(@""); return; } %orig; }
+- (NSString *)text { if (shouldReplaceSiriWithAI()) return @""; return %orig; }
+- (NSString *)speakableText { if (shouldReplaceSiriWithAI()) return @""; return %orig; }
 %end
 
 %hook SAUIAddViews
 - (void)setViews:(NSArray *)views {
-    if (gEnabled && gAlwaysUseGemini && !gUseClassicSiri && [views isKindOfClass:[NSArray class]]) {
+    if (shouldReplaceSiriWithAI() && [views isKindOfClass:[NSArray class]]) {
         NSMutableArray *filtered = [NSMutableArray array];
         for (id item in views) {
             if ([item isKindOfClass:NSClassFromString(@"SAUIUserUtteranceView")] && [item respondsToSelector:@selector(text)]) {
@@ -888,7 +895,7 @@ static NSString *extractTextFromSpeechPhrases(NSArray *phrases) {
 }
 - (NSArray *)views {
     NSArray *origViews = %orig;
-    if (gEnabled && gAlwaysUseGemini && !gUseClassicSiri && [origViews isKindOfClass:[NSArray class]]) {
+    if (shouldReplaceSiriWithAI() && [origViews isKindOfClass:[NSArray class]]) {
         NSMutableArray *filtered = [NSMutableArray array];
         for (id item in origViews) {
             if ([item isKindOfClass:NSClassFromString(@"SAUIUserUtteranceView")] && [item respondsToSelector:@selector(text)]) {
@@ -907,7 +914,7 @@ static NSString *extractTextFromSpeechPhrases(NSArray *phrases) {
 %hook SiriSharedUICompactUserUtteranceView
 - (void)layoutSubviews {
     %orig;
-    if (gEnabled && gAlwaysUseGemini && !gUseClassicSiri) {
+    if (shouldReplaceSiriWithAI()) {
         NSString *t = extractAnyTextFromView(self);
         if (t.length > 0) dispatchAIQuery(t);
         self.hidden = YES;
@@ -915,7 +922,7 @@ static NSString *extractTextFromSpeechPhrases(NSArray *phrases) {
 }
 - (void)setSpeechRecognitionHypothesis:(id)hypothesis {
     %orig;
-    if (gEnabled && gAlwaysUseGemini && !gUseClassicSiri && hypothesis) {
+    if (shouldReplaceSiriWithAI() && hypothesis) {
         if ([hypothesis respondsToSelector:@selector(userUtterance)]) {
             id uu = [hypothesis valueForKey:@"userUtterance"];
             if ([uu respondsToSelector:@selector(bestTextInterpretation)]) {
@@ -928,17 +935,17 @@ static NSString *extractTextFromSpeechPhrases(NSArray *phrases) {
 %end
 
 %hook SiriSharedUICompactServerUtteranceView
-- (void)layoutSubviews { %orig; if (gEnabled && gAlwaysUseGemini && !gUseClassicSiri) self.hidden = YES; }
+- (void)layoutSubviews { %orig; if (shouldReplaceSiriWithAI()) self.hidden = YES; }
 %end
 
 %hook SiriSharedUICompactConversationView
-- (void)layoutSubviews { %orig; if (gEnabled && gAlwaysUseGemini && !gUseClassicSiri) self.hidden = YES; }
+- (void)layoutSubviews { %orig; if (shouldReplaceSiriWithAI()) self.hidden = YES; }
 %end
 %hook SiriSharedUICompactAdditionalContentView
-- (void)layoutSubviews { %orig; if (gEnabled && gAlwaysUseGemini && !gUseClassicSiri) self.hidden = YES; }
+- (void)layoutSubviews { %orig; if (shouldReplaceSiriWithAI()) self.hidden = YES; }
 %end
 %hook SiriUIContentPlatterView
-- (void)layoutSubviews { %orig; if (gEnabled && gAlwaysUseGemini && !gUseClassicSiri) self.hidden = YES; }
+- (void)layoutSubviews { %orig; if (shouldReplaceSiriWithAI()) self.hidden = YES; }
 %end
 %end
 

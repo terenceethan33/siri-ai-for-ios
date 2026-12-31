@@ -13,6 +13,7 @@ An open-source iOS jailbreak tweak for **Rootful (`iphoneos-arm`)** and **Rootle
   - **ChatGPT (Paid) (beta):** Use your own paid OpenAI API key (`gpt-4.1`, `gpt-4.1-mini`, `gpt-4o`, `gpt-4o-mini`, `o4-mini`).
   - **Local AI (beta):** Offline inference via bundled `siriai-llama-server` (`llama.cpp`) and `siriai-whisper-cli` (`whisper.cpp`).
 - **Siri Replacement + Orb & Chat:** Replaces Siri's platter with a frosted response card and includes **Open SiriAI (Orb + Chat)** inside Settings.
+- **Safe Setup:** Apple Siri stays in control until the selected AI provider has the required API key and a supported Gemini model.
 - **Voice Output & Quick Toggles:** Speaks replies via `AVSpeechSynthesizer`, with **Always Ask AI**, **Use Classic Siri**, and **Allow Cellular Data** toggles.
 - **Files Installed & Stop Codes:** Built-in file manager (swipe to delete models) plus Windows-style `SIRIAI_*` stop codes for online and local troubleshooting.
 - **Automated `.deb` Builds & APT Repo:** GitHub Actions compiles both Rootful (`iphoneos-arm`) and Rootless (`iphoneos-arm64`) `.deb` packages and publishes releases to `https://terenceethan33.github.io`.
